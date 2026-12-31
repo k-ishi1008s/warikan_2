@@ -86,7 +86,6 @@ onUnmounted(() => clearTimeout(timer))
     </div>
 
     <template v-if="personal">
-      <h4>個人ごとの利用額</h4>
       <ul>
         <li v-for="p in people" :key="p.id">
           <span class="names">{{ p.name }}</span><strong>{{ yen(p.amount) }}</strong>
@@ -219,7 +218,7 @@ button:active:not(:disabled) { opacity: .65 }
   background: currentColor;
 }
 .copy { gap: 5px; font-size: 13px }
-h4, .notice { font-size: 13px; color: #546478; margin: 14px 0 4px; display: block }
+.notice { font-size: 13px; color: #546478; margin: 14px 0 4px; display: block }
 .notice button { display: inline-flex; padding: 0 6px }
 textarea { margin-top: 8px }
 ul { list-style: none; padding: 0; margin: 8px 0 0 }

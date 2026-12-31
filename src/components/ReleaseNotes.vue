@@ -19,77 +19,83 @@ function closeNotes() {
       <article v-if="expanded">
         <header>
           <div class="edition">waliga <span>ver.2.0</span></div>
-          <h2>「あとで払う」の<br>「あと」を実装しました。</h2>
-          <p>これまでのwaligaは、誰が誰にいくら払うかを決めたあと、いちばん大事なところで帰っていました。今回から、もうちょい残ります。</p>
+          <h2>先に帰ったのに、<br>締めのラーメン代が来た。</h2>
+          <p>家で歯を磨いてたはずの人が、計算上は替え玉までしてる。そんな夜のために、<strong>途中精算</strong>ができるようになりました。</p>
+          <p>先に払った人をまとめて記録すると、次の割り勘から自動で外れます。あとで入力漏れが見つかっても、その分だけ足せます。</p>
           <p class="key">画像のオレンジの枠がタップする場所です。</p>
         </header>
 
         <section>
-          <h3>お金を渡してから「払った」</h3>
-          <p>忘年会で鈴木さんが唐揚げ代2,400円を立て替えました。田中さんと2人で割り勘です。</p>
-          <p>イベントの<strong>「精算」</strong>を開くと、矢印の左が払う人、右が受け取る人。田中さんが鈴木さんに1,200円を渡したら、名前の横の<strong>「払った」</strong>をタップ。</p>
+          <h3>「先に帰るわ」が聞こえたら</h3>
+          <p>今夜は4人で忘年会。鈴木さんが立て替えた4,800円を割ると、1人1,200円です。</p>
+          <p><strong>「精算」</strong>を開くと、矢印の左が払う人、右が受け取る人。先に帰る田中さんと佐藤さんが鈴木さんに1,200円ずつ渡したら、下の<strong>「途中精算する」</strong>をタップ。</p>
           <figure class="shot payment">
-            <img src="/guide/payment.png" width="716" height="358" alt="田中から鈴木へ1,200円。名前の右にある「払った」ボタン">
+            <img src="/guide/payment.png" width="716" height="718" alt="田中、佐藤、山田から鈴木へ各1,200円。合計の下に「途中精算する」ボタン">
           </figure>
-          <p class="aside">ボタンを押してもお金は動きません。そこだけはほんまに各自でお願いします。</p>
+          <p class="aside">waligaが動かせるのは数字までです。お金は各自で動かしてください。</p>
         </section>
 
         <section>
-          <h3>相手と金額を確かめて「完了」</h3>
-          <p>「支払いましたか？」と聞かれたら、名前と金額をもう一度確認。合っていれば<strong>「完了」</strong>を押します。</p>
-          <figure class="shot popup confirm">
-            <img src="/guide/confirm.png" width="580" height="292" alt="確認画面で「田中 → 鈴木　¥1,200」を確認し、右下の「完了」を押す">
+          <h3>払った2人をまとめてチェック</h3>
+          <p>一覧には支払う人だけが出ます。<strong>田中さんと佐藤さん</strong>にチェックを入れ、金額を確認して<strong>「決定（2人）」</strong>をタップ。1人だけでも使えます。</p>
+          <figure class="shot confirm">
+            <img src="/guide/confirm.png" width="780" height="730" alt="途中精算する人の一覧で田中と佐藤を選択。山田は未選択。下の「決定（2人）」で確定する">
           </figure>
-          <p>ボタンが「支払い済み」に変わり、金額に「完了」の印が付いたら記録完了。同じイベントを開いた人にも見えます。</p>
+          <p>2人の金額に<strong>「完了」</strong>のスタンプが付きました。まだ払っていない山田さんは上に残ります。</p>
           <figure class="shot">
-            <img src="/guide/paid.png" width="716" height="426" alt="1,200円が支払い済みになり、全員の精算が完了した画面">
+            <img src="/guide/paid.png" width="716" height="718" alt="山田の1,200円は未払い。佐藤と田中の1,200円には完了スタンプ">
+          </figure>
+          <p>次の立て替えでは、残った鈴木さんと山田さんだけが選ばれます。これで、安心して替え玉できます。</p>
+          <figure class="shot defaults">
+            <img src="/guide/defaults.png" width="464" height="82" alt="鈴木と山田だけがオレンジ色で選択され、田中と佐藤は未選択">
           </figure>
         </section>
 
         <section>
-          <h3>二次会は、ポテトの分だけ</h3>
-          <p>「もう何も入らん」と言った2人が、ポテトを注文。鈴木さんがまた600円立て替えました。</p>
-          <p>同じイベントで立て替えた人を鈴木さんにして、食べた2人を選択。ポテト代600円を入力して<strong>「登録する」</strong>をタップします。</p>
+          <h3>帰った人を、今回だけ入れる</h3>
+          <p>ここで鈴木さんのポケットから、忘れていたポテトのレシートが出てきました。900円。食べたのは鈴木さん、山田さん、そして電車の中の田中さんです。</p>
+          <p>立て替えた人を鈴木さんにして、<strong>田中さんの名前をタップ</strong>。3人が選ばれたら、ポテト代900円を入力して<strong>「登録する」</strong>を押します。</p>
           <figure class="shot expense">
-            <img src="/guide/expense.png" width="716" height="530" alt="鈴木が田中と鈴木のポテト代600円を払ったと入力し、下の「登録する」を押す">
+            <img src="/guide/expense.png" width="716" height="530" alt="鈴木が立て替えたポテト代900円。鈴木、田中、山田の3人が選択されている">
           </figure>
-          <p>新たに払うのは半分の<strong>300円だけ</strong>。下の1,200円は支払い済みのままです。</p>
+          <p>田中さんの名前が2回出てきます。下の1,200円は完了のまま。上の<strong>300円だけ</strong>が新たな未払いです。次の立て替えでは、田中さんの選択はまた外れます。</p>
           <figure class="shot">
-            <img src="/guide/difference.png" width="716" height="474" alt="上の行は未払いの300円、下の行は支払い済みの1,200円">
+            <img src="/guide/difference.png" width="716" height="834" alt="山田は1,500円、田中は300円が未払い。佐藤と田中の精算済みの1,200円はそのまま">
           </figure>
-          <p class="aside">一次会の唐揚げ、ここでまさかの再登場。履歴だけです。ご安心ください。</p>
+          <p class="aside">「一本しか食べてへん」は、引き続き当事者間での解決をお願いします。</p>
         </section>
 
         <section>
           <h3>LINEには未払い分だけ</h3>
-          <p>「精算」の右上で<strong>「未払いをコピー」</strong>をタップ。「コピー済み」に変わったら、LINEのグループに貼り付けます。</p>
+          <p>「精算」の右上で<strong>「未払いをコピー」</strong>をタップ。「コピー済み」に変わったら、グループに貼り付けます。完了した分は入りません。</p>
           <figure class="shot strip copy">
-            <img src="/guide/copy.png" width="668" height="90" alt="精算タブの右にある「未払いをコピー」ボタン">
+            <img src="/guide/copy.png" width="668" height="90" alt="精算タブの右上にある「未払いをコピー」ボタン">
           </figure>
           <div class="message">
             <small>貼り付けるとこうなります</small>
-            【忘年会｜精算】<br>田中 → 鈴木　¥300
+            【忘年会｜精算】<br>山田 → 鈴木　¥1,500<br>田中 → 鈴木　¥300
           </div>
           <p class="aside">「急がんでええよ〜」の「〜」の数は口座残高とご相談ください。</p>
         </section>
 
         <section>
           <h3>結局、いくら使った？</h3>
-          <p>「精算」の隣の<strong>「個人」</strong>をタップ。田中さんが使ったのは唐揚げ1,200円とポテト300円で、合計<strong>1,500円</strong>。あと払う300円とは別の数字です。</p>
+          <p><strong>「個人」</strong>をタップすると、各自が負担した総額がわかります。田中さんは一次会の1,200円とポテトの300円で<strong>1,500円</strong>。このうち、まだ払っていないのが300円です。</p>
           <figure class="shot personal">
-            <img src="/guide/personal.png" width="716" height="446" alt="「個人」を開くと田中、鈴木の利用額がそれぞれ1,500円と表示される">
+            <img src="/guide/personal.png" width="716" height="610" alt="個人タブでは鈴木、田中、山田が各1,500円、佐藤が1,200円">
           </figure>
+          <p>「精算」の下にある「1人」は、合計を全員で割った目安です。食べた人が違うときは「個人」を見てください。</p>
         </section>
 
         <section>
-          <h3>間違えたら「•••」で取り消し</h3>
-          <p>「精算」に戻り、間違えて支払い済みにした金額の右の<strong>「•••」</strong>をタップします。</p>
+          <h3>間違えて「完了」にしたら</h3>
+          <p>たとえば、佐藤さんの分を間違えて記録したとき。「精算」に戻って、佐藤さんの金額の右にある<strong>「•••」</strong>をタップします。</p>
           <figure class="shot strip more">
-            <img src="/guide/more.png" width="668" height="118" alt="支払い済みの1,200円の右端にある三点ボタン">
+            <img src="/guide/more.png" width="668" height="118" alt="佐藤から鈴木への1,200円の右端にある三点ボタン">
           </figure>
-          <p>相手・金額・日時を確認して<strong>「取り消す」</strong>を押すと、その支払いの記録が取り消され、未払い額が計算し直されます。</p>
+          <p>名前・金額・日時を確かめて<strong>「取り消す」</strong>をタップ。その支払いだけが未払いに戻り、次の立て替えから佐藤さんも自動で選ばれます。田中さんの完了はそのままです。</p>
           <figure class="shot popup undo">
-            <img src="/guide/undo.png" width="580" height="336" alt="完了を取り消す確認画面。日時を確認し、右下の「取り消す」を押す">
+            <img src="/guide/undo.png" width="580" height="380" alt="佐藤から鈴木への1,200円の完了を取り消す確認画面。右下に「取り消す」ボタン">
           </figure>
           <p class="aside">昨晩の発言は取り消せません。</p>
         </section>
@@ -153,14 +159,18 @@ strong { color: var(--fg) }
 .strip::before { content: ""; position: absolute; inset: -2px -3%; border-radius: 10px; border: 1px solid #e6e8eb }
 /* 画像の比率に合わせて、操作する場所にだけ枠を重ねる */
 .shot::after { content: ""; position: absolute; inset: var(--target); display: var(--highlight, none); border: 2px solid var(--primary); border-radius: 10px; pointer-events: none }
-.payment, .popup, .expense, .copy, .personal, .more { --highlight: block }
-.payment { --target: 40% 55% 40% 26%; }
-.confirm { --target: 70% 8% 4% 58% }
-.undo { --target: 74% 5% 3% 55% }
-.expense { --target: 77% 2.5% 3.5%; }
-.expense::after { border-radius: 17px; border-color: #aa4b08 }
+.defaults { max-width: 232px }
+.defaults img { border-radius: 9px; box-shadow: none }
+.confirm img { border-radius: 5.7% 5.7% 12px 12px }
+.payment, .confirm, .undo, .expense, .copy, .personal, .more { --highlight: block }
+.payment { --target: 83.4% 2.3% 2.4% }
+.confirm { --target: 82.5% 3.6% 3.3% 35.6% }
+.payment::after, .confirm::after, .expense::after { border-radius: 17px }
+.undo { --target: 77% 5% 3% 55% }
+.expense { --target: 77% 2.5% 3.5% }
+.expense::after { border-color: #aa4b08 }
 .copy { --target: 10% -1.6% 10% 65% }
-.personal { --target: 5% 71% 76% 15% }
+.personal { --target: 3.4% 71% 83% 15% }
 .more { --target: 15% -1.5% 15% 89% }
 .message { margin-top: 14px; border-radius: 12px; padding: 10px 16px; background: #f4f6f8; font-size: 15px; font-weight: 600 }
 small { display: block; font-weight: 400; margin-bottom: 4px }
