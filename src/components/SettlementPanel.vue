@@ -3,6 +3,7 @@ import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
 import { calculateSettlement, paymentMessage, groupSenders } from '../settlement'
 
 const props = defineProps({
+  eventUrl: { type: String, required: true },
   title: String, members: Array, nameOf: Function, expenses: Array,
   ledger: Object, failed: Boolean, busy: Boolean
 })
@@ -21,7 +22,7 @@ const result = computed(() => calculateSettlement(props.expenses, props.ledger?.
 const people = computed(() => props.members.map(m => ({
   id: m.id, name: m.name, amount: result.value.spent.get(m.id) ?? 0
 })).sort((a, b) => b.amount - a.amount))
-const message = computed(() => paymentMessage(props.title, result.value.pending, props.nameOf))
+const message = computed(() => paymentMessage(props.title, result.value.pending, props.nameOf, props.eventUrl))
 const rows = computed(() => [...result.value.pending, ...(props.ledger?.payments ?? [])])
 
 const senders = computed(() => groupSenders(result.value.pending))
