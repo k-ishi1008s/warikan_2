@@ -56,3 +56,33 @@ export function paymentMessage(title, pending, nameOf) {
   if (!lines.length) lines.push('全員の精算が完了しました！')
   return [`【${title}｜精算】`, ...lines].join('\n')
 }
+
+// 途中精算は支払人単位。相手が複数でも選択は一つにまとめる。
+export function groupSenders(pending) {
+  const groups = new Map()
+  for (const row of pending) {
+    if (!groups.has(row.from)) groups.set(row.from, { id: row.from, amount: 0, routes: [] })
+    const group = groups.get(row.from)
+    group.amount += row.amount
+    group.routes.push(row)
+  }
+  return [...groups.values()]
+}
+
+// 入力中の選択を維持し、新規参加・離脱・再参加だけを反映する。
+// 登録後は離脱中の人の一時選択を解除する。
+export function expenseSelection(active, departed, previous, selected, payer, submitted = false) {
+  const available = active.filter(id => !departed.includes(id))
+  const next = active.filter(id => {
+    if (departed.includes(id)) {
+      return !submitted && previous?.departed.includes(id) && selected.includes(id)
+    }
+    return !previous || !previous.active.includes(id) || previous.departed.includes(id) || selected.includes(id)
+  })
+  const keepPayer = active.includes(payer) && (!departed.includes(payer) ||
+    (!submitted && previous?.departed.includes(payer)))
+  return {
+    selected: next,
+    payer: keepPayer ? payer : (available[0] ?? null)
+  }
+}

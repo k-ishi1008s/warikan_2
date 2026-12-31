@@ -1,4 +1,5 @@
 <script setup>
+import { expenseSelection } from '../settlement'
 import SettlementPanel from '../components/SettlementPanel.vue'
 import { onMounted, onUnmounted, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -30,7 +31,22 @@ let channel
 const expenses = ref([])
 const memo = ref(''); const amount = ref(null)
 const payerId = ref(null); const selected = ref([])
-const loading = ref(false)
+const departed = computed(() => ledger.value?.departed ?? [])
+const present = computed(() => members.value.filter(m => !departed.value.includes(m.id)))
+const absent = computed(() => members.value.filter(m => departed.value.includes(m.id)))
+const notice = ref('')
+const ready = computed(() => ledger.value && !ledgerError.value && !saving.value)
+let previous = null
+
+function applyLedger(data, submitted = false) {
+  if (ledger.value && data.revision < ledger.value.revision) return
+  const active = members.value.map(m => m.id)
+  const next = expenseSelection(active, data.departed, previous, selected.value, payerId.value, submitted)
+  ledger.value = data
+  selected.value = next.selected
+  payerId.value = next.payer
+  previous = { active, departed: data.departed }
+}
 
 async function loadAll() {
   const current = ++request
@@ -39,7 +55,7 @@ async function loadAll() {
     db.from('members').select('id,name,active').eq('session_id', sessionId).order('id'),
     db.from('expenses').select('id,payer_member_id,amount_jpy,beneficiaries,memo,created_at')
       .eq('session_id', sessionId).order('created_at', { ascending: false }),
-    db.rpc('session_settlements', { p_session: sessionId })
+    db.rpc('midway_settlements', { p_session: sessionId })
   ])
   if (current !== request) return
   if (s.error || !s.data) {
@@ -54,34 +70,30 @@ async function loadAll() {
   if (m.error || e.error) return
   everyone.value = m.data
   expenses.value = e.data
-  if (!ledgerError.value) ledger.value = history.data
-  if (members.value.length && payerId.value == null) payerId.value = members.value[0].id
-  if (selected.value.length === 0) selected.value = members.value.map(x=>x.id)
+  if (!ledgerError.value) applyLedger(history.data)
 }
 
-async function savePayment({ row, revision, undo }) {
-  if (saving.value || ledgerError.value) return
+async function saveChange(change, revision, message = '') {
+  if (!ready.value) return
   saving.value = true
+  notice.value = ''
   try {
-    const change = undo ? { p_undo: row.id } : {
-      p_payment: {
-        ...row,
-        expenses: Object.fromEntries(expenses.value.map(e =>
-          [e.id, [e.payer_member_id, e.amount_jpy, e.beneficiaries]]))
-      }
-    }
-    const { data, error } = await db.rpc('session_settlements', {
+    const { data, error } = await db.rpc('midway_settlements', {
       p_session: sessionId, p_revision: revision, ...change
     })
-    if (error) {
+    if (error || !data) {
       await loadAll()
-      alert(error.code === 'PT409'
-        ? '精算内容が変更されました。最新の一覧を確認してください。'
-        : '保存結果を確認できませんでした。精算一覧を確認してください。')
+      alert(error?.code === 'PT409'
+        ? '精算内容が変わりました。最新の金額と参加者を確認してください。'
+        : '保存結果を確認できませんでした。一覧を確認してください。')
       return
     }
-    if (!ledger.value || data.revision > ledger.value.revision) ledger.value = data
-    // 通知では名前・金額・トークンを送らず、各端末が再取得する。
+    if (change.p_expense) {
+      amount.value = null
+      memo.value = ''
+    }
+    applyLedger(data, Boolean(change.p_expense))
+    notice.value = message
     channel?.send({ type: 'broadcast', event: 'payments-changed', payload: {} })
     await loadAll()
   } finally {
@@ -89,31 +101,36 @@ async function savePayment({ row, revision, undo }) {
   }
 }
 
-async function addExpense() {
-  if (!amount.value || !payerId.value || selected.value.length === 0) {
-    alert('入力が足りません'); return
+function savePayment({ payments, revision, undo }) {
+  if (undo) return saveChange({ p_undo: undo }, revision, '精算を取り消しました')
+  const batch = {
+    payments,
+    expenses: Object.fromEntries(expenses.value.map(e =>
+      [e.id, [e.payer_member_id, e.amount_jpy, e.beneficiaries]]))
   }
+  const senders = [...new Set(payments.map(p => p.from))]
+  return saveChange({ p_batch: batch }, revision,
+    senders.map(nameOf).join('・') + 'の精算が完了しました')
+}
 
-  const memoForSave = (() => {
-    const t = (memo.value || '').trim()
-    if (!t) return null
-    return t.endsWith('代') ? t : t + '代'
-  })()
+function rejoin(member) {
+  if (!ready.value || !confirm(member.name + 'を参加に戻しますか？次の立て替えから自動で選択されます。')) return
+  return saveChange({ p_rejoin: member.id }, ledger.value.revision, member.name + 'が再参加しました')
+}
 
-  loading.value = true
-  const { error } = await db.from('expenses').insert([{
-    session_id: sessionId,
+function addExpense() {
+  if (!ready.value) return
+  if (!Number.isSafeInteger(amount.value) || amount.value < 1 || !payerId.value || !selected.value.length) {
+    alert('立て替えた人、割り勘する人、金額を確認してください。')
+    return
+  }
+  const text = memo.value.trim()
+  return saveChange({ p_expense: {
     payer_member_id: payerId.value,
     amount_jpy: amount.value,
     beneficiaries: selected.value,
-    memo: memoForSave
-  }])
-  loading.value = false
-
-  if (error) return alert(error.message)
-  amount.value = null
-  memo.value = ''
-  await loadAll()
+    memo: text && !text.endsWith('代') ? text + '代' : text || null
+  } }, ledger.value.revision)
 }
 
 function nameOf(id){ return everyone.value.find(m=>m.id===id)?.name ?? `#${id}` }
@@ -188,7 +205,11 @@ onUnmounted(() => {
             <!-- 編集ページへ遷移 -->
             <button class="icon-btn-quiet" @click="$router.push(`/s/${sessionId}/${token}/edit`)" title="編集">✏️</button>
           </h3>
-          <div class="small"> {{ members.map(m => m.name).join('・') }} </div> <!-- メンバー一覧 -->
+          <div class="small">{{ present.map(m => m.name).join('・') }}</div>
+          <div v-if="absent.length" class="absent">
+            <button v-for="m in absent" :key="m.id" :disabled="!ready" @click="rejoin(m)"
+              :aria-label="m.name + '（離脱中）を参加に戻す'">{{ m.name }}（離脱中）</button>
+          </div>
         </div>
         <div class="row" style="gap:8px; flex-shrink:0;">
           <button class="ghost" @click="copyLink">共有</button>
@@ -196,13 +217,14 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div class="maincard">
+    <fieldset class="maincard bill-input" :disabled="!ready">
       <!-- ① 文章UI：Xが Yの Z代を払って ¥A かかった -->
       <div class="sentence">
 
         <!-- 1行目：支払者 -->
         <select v-model.number="payerId" class="in-sent select">
-          <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
+          <option disabled :value="null">立て替えた人</option>
+          <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}{{ departed.includes(m.id) ? '（離脱中）' : '' }}</option>
         </select>
         <span class="in-sent">が</span>
 
@@ -213,9 +235,10 @@ onUnmounted(() => {
         <div class="in-sent chip-list tight">
           <label v-for="m in members" :key="m.id" class="chip small">
             <input type="checkbox" :value="m.id" v-model="selected" />
-            <span>{{ m.name }}</span>
+            <span>{{ m.name }}{{ departed.includes(m.id) ? '（離脱中）' : '' }}</span>
           </label>
         </div>
+        <small v-if="absent.length" class="away-hint">離脱中の人も今回だけ選べます。</small>
 
         <!-- 改行（強制） -->
         <span class="br"></span>
@@ -242,12 +265,12 @@ onUnmounted(() => {
       <div class="spacer"></div>
 
       <!-- 送信 -->
-      <button class="btn-register big" :disabled="loading" @click="addExpense" style="width:100%;">登録する</button>
-    </div>
+      <button class="btn-register big" @click="addExpense" style="width:100%;">登録する</button>
+    </fieldset>
 
     <SettlementPanel
       :title="session?.title" :expenses="expenses" :members="members" :name-of="nameOf"
-      :ledger="ledger" :failed="ledgerError" :busy="saving || loading"
+      :ledger="ledger" :failed="ledgerError" :busy="saving"
       @save="savePayment" @retry="loadAll"
     >
       <div class="settle-summary split2 badges">
@@ -261,6 +284,7 @@ onUnmounted(() => {
         </div>
       </div>
     </SettlementPanel>
+    <div v-if="notice" role="status" class="feedback">{{ notice }}</div>
 
     <div class="card card--frameless">
       <div class="section">
@@ -296,3 +320,14 @@ onUnmounted(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+.bill-input { margin: 0; min-width: 0; width: 100% }
+.absent { display: flex; flex-wrap: wrap; gap: 0 8px }
+.absent button {
+  padding: 0; min-height: 36px; background: transparent;
+  color: #155dc4; font-size: 13px; font-weight: 500; text-decoration: underline;
+}
+.away-hint { flex-basis: 100%; font-size: 13px; color: #67452d }
+.feedback { margin-top: -14px; text-align: center; font-size: 13px; color: #546478; overflow-wrap: anywhere }
+</style>
