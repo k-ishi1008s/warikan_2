@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref, computed } from 'vue'
+import SettlementPanel from '../components/SettlementPanel.vue'
+import { onMounted, onUnmounted, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createClient } from '@supabase/supabase-js'
 
@@ -19,41 +20,73 @@ const db = createClient(
 // 追加：セッションの情報を保持
 const session = ref(null)     // { id, title, created_at }
 
-const members = ref([])
+const everyone = ref([])
+const members = computed(() => everyone.value.filter(m => m.active))
+const ledger = ref(null)
+const ledgerError = ref(false)
+const saving = ref(false)
+let request = 0
+let channel
 const expenses = ref([])
 const memo = ref(''); const amount = ref(null)
 const payerId = ref(null); const selected = ref([])
 const loading = ref(false)
 
 async function loadAll() {
-  // ① セッション情報を取得（title, created_at を取る）
-  const { data: s, error: se } = await db
-    .from('sessions')
-    .select('id, title, created_at')
-    .eq('id', sessionId).eq('token', token)
-    .single()
-  if (se || !s) { alert('セッションが見つかりません'); router.push('/'); return }
-  session.value = s
-
-  // ② メンバー
-  const { data: m } = await db
-    .from('members')
-    .select('id,name,active')
-    .eq('session_id', sessionId).eq('active', true).order('id')
-  members.value = m ?? []
+  const current = ++request
+  const [s, m, e, history] = await Promise.all([
+    db.from('sessions').select('id,title,created_at').eq('id', sessionId).eq('token', token).single(),
+    db.from('members').select('id,name,active').eq('session_id', sessionId).order('id'),
+    db.from('expenses').select('id,payer_member_id,amount_jpy,beneficiaries,memo,created_at')
+      .eq('session_id', sessionId).order('created_at', { ascending: false }),
+    db.rpc('session_settlements', { p_session: sessionId })
+  ])
+  if (current !== request) return
+  if (s.error || !s.data) {
+    if (s.error?.code === 'PGRST116') {
+      alert('セッションが見つかりません')
+      router.push('/')
+    } else ledgerError.value = true
+    return
+  }
+  session.value = s.data
+  ledgerError.value = Boolean(m.error || e.error || history.error || !history.data)
+  if (m.error || e.error) return
+  everyone.value = m.data
+  expenses.value = e.data
+  if (!ledgerError.value) ledger.value = history.data
   if (members.value.length && payerId.value == null) payerId.value = members.value[0].id
   if (selected.value.length === 0) selected.value = members.value.map(x=>x.id)
+}
 
-  // ③ 出費
-  const { data: e } = await db
-    .from('expenses')
-    .select('id,payer_member_id,amount_jpy,beneficiaries,memo,created_at')
-    .eq('session_id', sessionId).order('id')
-  expenses.value = (e ?? []).slice().sort((a, b) => {
-    const da = new Date(a?.created_at ?? 0).getTime()
-    const db = new Date(b?.created_at ?? 0).getTime()
-    return db - da
-  })
+async function savePayment({ row, revision, undo }) {
+  if (saving.value || ledgerError.value) return
+  saving.value = true
+  try {
+    const change = undo ? { p_undo: row.id } : {
+      p_payment: {
+        ...row,
+        expenses: Object.fromEntries(expenses.value.map(e =>
+          [e.id, [e.payer_member_id, e.amount_jpy, e.beneficiaries]]))
+      }
+    }
+    const { data, error } = await db.rpc('session_settlements', {
+      p_session: sessionId, p_revision: revision, ...change
+    })
+    if (error) {
+      await loadAll()
+      alert(error.code === 'PT409'
+        ? '精算内容が変更されました。最新の一覧を確認してください。'
+        : '保存結果を確認できませんでした。精算一覧を確認してください。')
+      return
+    }
+    if (!ledger.value || data.revision > ledger.value.revision) ledger.value = data
+    // 通知では名前・金額・トークンを送らず、各端末が再取得する。
+    channel?.send({ type: 'broadcast', event: 'payments-changed', payload: {} })
+    await loadAll()
+  } finally {
+    saving.value = false
+  }
 }
 
 async function addExpense() {
@@ -80,50 +113,10 @@ async function addExpense() {
   if (error) return alert(error.message)
   amount.value = null
   memo.value = ''
+  await loadAll()
 }
 
-function computeBalances(expenses) {
-  const b = {}
-
-  for (const e of expenses) {
-    const ids = (e.beneficiaries ?? []).slice().sort((a,b)=>a-b) // 決定的な順序
-    const k = ids.length
-    if (!k || !e.amount_jpy) continue
-
-    // 基本シェアと余り
-    const base = Math.floor(e.amount_jpy / k)
-    let r = e.amount_jpy % k
-
-    // まず支払者に全額プラス
-    b[e.payer_member_id] = (b[e.payer_member_id] ?? 0) + e.amount_jpy
-
-    // 受益者に課金（余りは先頭から +1 円ずつ配る）
-    for (let i = 0; i < k; i++) {
-      const id = ids[i]
-      const add = base + (r > 0 ? 1 : 0)
-      b[id] = (b[id] ?? 0) - add
-      if (r > 0) r--
-    }
-  }
-
-  // デバッグ: 合計が0になるか確認（ならないならどこかに欠損がある）
-  // const sum = Object.values(b).reduce((s, v) => s + v, 0)
-  // console.log('balance sum =', sum)
-
-  return b
-}
-function settleGreedy(bal) {
-  const P=[],N=[]; for (const [id,v] of Object.entries(bal)) {
-    const n=Number(id); if (v>0) P.push({id:n,v}); else if (v<0) N.push({id:n,v:-v})
-  } P.sort((a,b)=>b.v-a.v); N.sort((a,b)=>b.v-a.v)
-  const edges=[]; let i=0,j=0; while (i<P.length&&j<N.length) {
-    const x=Math.min(P[i].v,N[j].v); edges.push({from:N[j].id,to:P[i].id,amount:x})
-    if ((P[i].v-=x)===0) i++; if ((N[j].v-=x)===0) j++
-  } return edges
-}
-const balances = computed(()=>computeBalances(expenses.value))
-const edges = computed(()=>settleGreedy(balances.value))
-function nameOf(id){ return members.value.find(m=>m.id===id)?.name ?? `#${id}` }
+function nameOf(id){ return everyone.value.find(m=>m.id===id)?.name ?? `#${id}` }
 
 //合計と一人当たり
 const totalAmount = computed(()=>
@@ -162,37 +155,25 @@ function copyLink(){
   navigator.clipboard.writeText(msg).then(()=>alert('コピー完了！すぐにLINEで共有！！')) 
 }
 
-onMounted(async () => {
-  await loadAll()
-  db.channel(`session-${sessionId}`)
-    .on('postgres_changes',{event:'*',schema:'public',table:'expenses',filter:`session_id=eq.${sessionId}`},()=>loadAll())
-    .on('postgres_changes',{event:'*',schema:'public',table:'members',filter:`session_id=eq.${sessionId}`},()=>loadAll())
-    .subscribe()
+function onVisible() {
+  if (!document.hidden) loadAll()
+}
+onMounted(() => {
+  loadAll()
+  document.addEventListener('visibilitychange', onVisible)
+  channel = db.channel(`session-${sessionId}`)
+    .on('postgres_changes',{event:'*',schema:'public',table:'expenses',filter:`session_id=eq.${sessionId}`}, loadAll)
+    .on('postgres_changes',{event:'*',schema:'public',table:'members',filter:`session_id=eq.${sessionId}`}, loadAll)
+    .on('broadcast', { event: 'payments-changed' }, loadAll)
+    .subscribe(status => {
+      if (status === 'SUBSCRIBED') loadAll()
+    })
 })
-
-// ルート表示/個人表示のトグル
-const showPersonal = ref(false)
-
-// 個人ごとの負担額（受益者シェア合計）
-const personalSpends = computed(() => {
-  const map = new Map()
-  for (const e of (expenses.value ?? [])) {
-    if (!e?.beneficiaries?.length || !e.amount_jpy) continue
-    const share = Math.floor(e.amount_jpy / e.beneficiaries.length)
-    for (const bid of e.beneficiaries) {
-      map.set(bid, (map.get(bid) || 0) + share)
-    }
-  }
-  // メンバー全員を0込みで出す
-  const rows = (members.value ?? []).map(m => ({
-    id: m.id,
-    amount: map.get(m.id) || 0
-  }))
-  // 金額降順
-  rows.sort((a,b)=> b.amount - a.amount)
-  return rows
+onUnmounted(() => {
+  request++
+  document.removeEventListener('visibilitychange', onVisible)
+  if (channel) db.removeChannel(channel)
 })
-
 </script>
 
 <template>
@@ -264,48 +245,22 @@ const personalSpends = computed(() => {
       <button class="btn-register big" :disabled="loading" @click="addExpense" style="width:100%;">登録する</button>
     </div>
 
-    <div class="card card--frameless">
-      <div class="section" style="display:flex; align-items:center; justify-content:space-between;">
-        <h5 style="margin:0 0 6px;">清算ルート</h5>
-        <button class="link-small" :class="{ active: showPersonal}" @click="showPersonal = !showPersonal">
-          個人
-        </button>
-      </div>
-      <div v-if="showPersonal">
-        <div v-if="personalSpends.length === 0" class="small">立て替え履歴がありません</div>
-        <ul v-else class="list routes">
-          <li v-for="p in personalSpends" :key="p.id" class="route-row">
-            <span class="route-who"><b>{{ nameOf(p.id) }}</b></span>
-            <span class="route-amt">{{ fmtJPY(p.amount) }}</span>
-          </li>
-        </ul>
-      </div>
-      <div v-else>
-        <div v-if="edges.length === 0" class="small">清算は不要です</div>
-        <ul v-else class="list routes">
-          <li v-for="(e,i) in edges" :key="i" class="route-row">
-            <span class="route-who">
-              <b>{{ nameOf(e.from) }}</b> → <b>{{ nameOf(e.to) }}</b>
-            </span>
-            <span class="route-amt">{{ fmtJPY(e.amount) }}</span>
-          </li>
-        </ul>
-        
-        <div class="settle-summary split2 badges">
-          <div class="col left">
-            <!-- <span class="label">合計</span> -->
-            <span class="badge-circle total">計</span>
-            <span class="amount total">{{ fmtJPY(totalAmount) }}</span>
-          </div>
-          <div class="col right">
-            <!-- <span class="label">一人当たり</span> -->
-            <span class="badge-pill per">1人</span>
-            <span class="amount per">{{ fmtJPY(perPersonAmount) }}</span>
-          </div>
+    <SettlementPanel
+      :title="session?.title" :expenses="expenses" :members="members" :name-of="nameOf"
+      :ledger="ledger" :failed="ledgerError" :busy="saving || loading"
+      @save="savePayment" @retry="loadAll"
+    >
+      <div class="settle-summary split2 badges">
+        <div class="col left">
+          <span class="badge-circle total">計</span>
+          <span class="amount total">{{ fmtJPY(totalAmount) }}</span>
+        </div>
+        <div class="col right">
+          <span class="badge-pill per">1人</span>
+          <span class="amount per">{{ fmtJPY(perPersonAmount) }}</span>
         </div>
       </div>
-      
-    </div>
+    </SettlementPanel>
 
     <div class="card card--frameless">
       <div class="section">
