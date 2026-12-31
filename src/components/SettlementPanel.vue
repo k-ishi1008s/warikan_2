@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
-import { calculateSettlement, paymentMessage } from '../settlement'
+import { calculateSettlement, paymentMessage, groupSenders } from '../settlement'
 
 const props = defineProps({
   title: String, members: Array, nameOf: Function, expenses: Array,
@@ -10,6 +10,7 @@ const emit = defineEmits(['save', 'retry'])
 const personal = ref(false)
 const dialog = ref(null)
 const choice = ref(null)
+const checked = ref([])
 const fallback = ref('')
 const copyField = ref(null)
 const copied = ref(false)
@@ -23,21 +24,27 @@ const people = computed(() => props.members.map(m => ({
 const message = computed(() => paymentMessage(props.title, result.value.pending, props.nameOf))
 const rows = computed(() => [...result.value.pending, ...(props.ledger?.payments ?? [])])
 
-function ask(row) {
-  choice.value = { row, undo: row.id != null, revision: props.ledger.revision }
+const senders = computed(() => groupSenders(result.value.pending))
+const routesKey = computed(() => JSON.stringify(result.value.pending))
+const changed = computed(() => choice.value && (props.failed ||
+  choice.value.revision !== props.ledger?.revision ||
+  (!choice.value.row && choice.value.key !== routesKey.value)))
+
+async function ask(row = null) {
+  if (props.busy || !props.ledger || props.failed) return
+  checked.value = []
+  choice.value = { row, revision: props.ledger.revision, key: routesKey.value }
+  await nextTick()
   dialog.value.showModal()
 }
-const changed = computed(() => {
-  if (!choice.value) return false
-  const { row, revision, undo } = choice.value
-  return props.failed || revision !== props.ledger?.revision ||
-    (!undo && !result.value.pending.some(p =>
-      p.from === row.from && p.to === row.to && p.amount === row.amount))
-})
+
 function confirmChange() {
   if (props.busy || changed.value || !dialog.value.open) return
+  const { row, revision } = choice.value
+  const payments = result.value.pending.filter(p => checked.value.includes(p.from))
+  if (!row && !payments.length) return
   dialog.value.close()
-  emit('save', choice.value)
+  emit('save', { revision, ...(row ? { undo: row.id } : { payments }) })
 }
 
 async function copy() {
@@ -100,42 +107,70 @@ onUnmounted(() => clearTimeout(timer))
       </div>
       <ul aria-label="精算ルート">
         <li v-for="row in rows" :key="row.id ?? row.from + '-' + row.to" :class="{ paid: row.id }">
-          <div class="who">
-            <span class="names">{{ label(row) }}</span>
-            <button class="status" :disabled="!!row.id || busy" @click="ask(row)"
-              :aria-label="label(row) + ' ' + yen(row.amount) + (row.id ? ' 支払い済み' : ' 払った')">
-              <span>{{ row.id ? '支払い済み' : '払った' }}</span>
-            </button>
-          </div>
+          <span class="names">{{ label(row) }}</span>
           <div class="money">
-            <strong>{{ yen(row.amount) }}<em v-if="row.id" aria-hidden="true">完了</em></strong>
-            <button v-if="row.id" class="more" :aria-label="label(row) + ' の完了を取り消す'"
+            <strong>{{ yen(row.amount) }}<em v-if="row.id">完了</em></strong>
+            <button v-if="row.id" class="more" :aria-label="label(row) + ' ' + yen(row.amount) + ' の完了を取り消す'"
               :disabled="busy" @click="ask(row)">•••</button>
           </div>
         </li>
       </ul>
       <slot />
+      <button v-if="senders.length" class="midway" :disabled="busy" @click="ask()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="3" width="14" height="18" rx="2.5"/>
+          <path d="M9 8h6M9 14l2 2 4-4"/>
+        </svg>
+        途中精算する
+      </button>
     </template>
 
-    <dialog ref="dialog" aria-labelledby="settle-title" aria-describedby="settle-detail">
+    <dialog ref="dialog" :class="{ sheet: choice && !choice.row && !changed }"
+      aria-labelledby="settle-title" aria-describedby="settle-detail" @click.self="dialog.close()">
       <template v-if="choice">
-        <h3 id="settle-title">{{ changed ? '精算内容が変わりました' :
-          choice.undo ? '完了を取り消しますか？' : '支払いましたか？' }}</h3>
-        <div id="settle-detail">
-          <template v-if="changed">一覧を確認して、もう一度操作してください。</template>
-          <template v-else>
+        <template v-if="changed">
+          <h3 id="settle-title">精算内容が変わりました</h3>
+          <p id="settle-detail">最新の一覧を確認してください。</p>
+          <button class="dismiss" @click="dialog.close()">閉じる</button>
+        </template>
+        <template v-else-if="choice.row">
+          <h3 id="settle-title">完了を取り消しますか？</h3>
+          <div id="settle-detail">
             {{ label(choice.row) }}　{{ yen(choice.row.amount) }}
-            <small v-if="choice.undo">
-              {{ new Date(choice.row.created_at).toLocaleString('ja-JP') }} の記録
-            </small>
-          </template>
-        </div>
-        <div class="actions">
-          <button autofocus @click="dialog.close()">{{ changed ? '閉じる' : 'キャンセル' }}</button>
-          <button v-if="!changed" :disabled="busy" @click="confirmChange">
-            {{ choice.undo ? '取り消す' : '完了' }}
-          </button>
-        </div>
+            <small>{{ new Date(choice.row.created_at).toLocaleString('ja-JP') }} の記録</small>
+            <small v-if="ledger.departed.includes(choice.row.from)">離脱・再参加の設定は変わりません。</small>
+          </div>
+          <div class="actions">
+            <button autofocus @click="dialog.close()">キャンセル</button>
+            <button :disabled="busy" @click="confirmChange">取り消す</button>
+          </div>
+        </template>
+        <template v-else>
+          <h3 id="settle-title">途中精算する人を選択</h3>
+          <p id="settle-detail">選んだ人は精算済みになり、<br>次の立て替えから自動で外れます。</p>
+          <div class="choices">
+            <label v-for="sender in senders" :key="sender.id">
+              <input type="checkbox" v-model="checked" :value="sender.id" :disabled="busy">
+              <span class="names">
+                {{ nameOf(sender.id) }}
+                <small v-if="ledger.departed.includes(sender.id)">離脱中</small>
+                <template v-if="sender.routes.length > 1">
+                  <small v-for="part in sender.routes" :key="part.to">
+                    {{ nameOf(part.to) }}へ {{ yen(part.amount) }}
+                  </small>
+                </template>
+              </span>
+              <strong>{{ yen(sender.amount) }}</strong>
+            </label>
+          </div>
+          <div class="decision">
+            <button @click="dialog.close()">キャンセル</button>
+            <button :disabled="busy || !checked.length" @click="confirmChange">
+              決定{{ checked.length ? '（' + checked.length + '人）' : '' }}
+            </button>
+          </div>
+        </template>
       </template>
     </dialog>
   </section>
@@ -148,7 +183,7 @@ onUnmounted(() => clearTimeout(timer))
   min-width: 0;
   padding: 8px 12px 12px;
 }
-.toolbar, .switch, li, .who, .money, button, .actions {
+.toolbar, .switch, li, .money, button, .actions, .choices label, .decision {
   display: flex;
   align-items: center;
 }
@@ -190,27 +225,11 @@ h4, .notice { font-size: 13px; color: #546478; margin: 14px 0 4px; display: bloc
 textarea { margin-top: 8px }
 ul { list-style: none; padding: 0; margin: 8px 0 0 }
 li { min-height: 58px; border-bottom: 1px solid #e7edf6; padding: 4px 0 }
-.who { min-width: 0; flex: 1 1 auto; max-width: 100% }
+
 .names { overflow-wrap: anywhere; font-size: 15px; font-weight: 650; min-width: 0 }
 .more { width: 44px; flex: none }
-.status {
-  flex: none;
-  margin-left: 7px;
-  color: #40638a;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.status span {
-  border-radius: 999px;
-  background: var(--soft);
-  padding: 0 10px;
-  line-height: 27px;
-}
 .money { margin-left: auto; gap: 3px }
 strong { font-size: 18px; font-variant-numeric: tabular-nums; position: relative }
-.paid .status { opacity: 1 }
-.paid .status span { background: #f1f3f5; color: #606b79 }
 .paid .names { color: #637083 }
 .paid strong { color: #7c8796; margin-top: 9px }
 .more { letter-spacing: 1px; margin-right: -9px }
@@ -231,10 +250,43 @@ small { display: block; color: #57677a; margin-top: 4px }
 .actions button { flex: 1; font-size: 16px; min-height: 48px; border-radius: 0 }
 .actions button + button { border-left: 1px solid #dbe2ed }
 .actions button:first-child { font-weight: 400 }
+.midway { margin-top: 20px; width: 100%; gap: 7px; font-size: 15px; background: var(--soft) }
+.dismiss { width: 100%; border-top: 1px solid #dbe2ed; border-radius: 0 }
+#settle-detail { margin: 0 }
+.sheet {
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: auto auto 0;
+  padding: 10px 18px max(16px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+}
+.sheet[open] { display: flex; flex-direction: column }
+.sheet::before {
+  content: ""; flex: none; margin: 0 auto 16px;
+  width: 34px; height: 4px; border-radius: 20px; background: #e7ebf0;
+}
+.sheet #settle-detail { color: #637083; font-size: 13px; padding: 0 0 10px }
+.choices { overflow-y: auto; overscroll-behavior: contain }
+.choices label {
+  cursor: pointer; gap: 12px; padding: 6px; min-height: 58px;
+  border-bottom: 1px solid #e7ebf0; text-align: left;
+}
+.choices input {
+  width: 21px; height: 21px; flex: none; margin: 0; padding: 0;
+  accent-color: var(--blue); cursor: pointer;
+}
+.choices strong { margin-left: auto; font-size: 16px; white-space: nowrap }
+.choices input:checked ~ strong { color: var(--blue) }
+.choices small { font-weight: 400 }
+.decision { margin-top: 18px; gap: 10px }
+.decision button { flex: 1; background: #f5f6f8; color: var(--fg); min-width: 6em }
+.decision button + button { flex: 2; background: var(--blue); color: #fff }
+.decision button:disabled { opacity: .4 }
 @media (max-width: 360px) {
   .panel { padding-inline: 10px }
   .copy { font-size: 12px }
   .names { font-size: 14px }
-  .status span { padding-inline: 7px }
 }
 </style>
