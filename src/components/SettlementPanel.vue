@@ -103,8 +103,8 @@ onUnmounted(() => clearTimeout(timer))
           <div class="who">
             <span class="names">{{ label(row) }}</span>
             <button class="status" :disabled="!!row.id || busy" @click="ask(row)"
-              :aria-label="label(row) + ' ' + yen(row.amount) + (row.id ? ' 完了' : ' 支払いを確認')">
-              <span>{{ row.id ? '完' : '未' }}</span>
+              :aria-label="label(row) + ' ' + yen(row.amount) + (row.id ? ' 支払い済み' : ' 払った')">
+              <span>{{ row.id ? '支払い済み' : '払った' }}</span>
             </button>
           </div>
           <div class="money">
@@ -192,15 +192,25 @@ ul { list-style: none; padding: 0; margin: 8px 0 0 }
 li { min-height: 58px; border-bottom: 1px solid #e7edf6; padding: 4px 0 }
 .who { min-width: 0; flex: 1 1 auto; max-width: 100% }
 .names { overflow-wrap: anywhere; font-size: 15px; font-weight: 650; min-width: 0 }
-.status, .more { width: 44px; flex: none }
+.more { width: 44px; flex: none }
+.status {
+  flex: none;
+  margin-left: 7px;
+  color: #40638a;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .status span {
-  border-radius: 50%; background: var(--soft);
-  width: 30px; line-height: 30px;
+  border-radius: 999px;
+  background: var(--soft);
+  padding: 0 10px;
+  line-height: 27px;
 }
 .money { margin-left: auto; gap: 3px }
 strong { font-size: 18px; font-variant-numeric: tabular-nums; position: relative }
 .paid .status { opacity: 1 }
-.paid .status span { background: #edf0f4; color: #646e7d }
+.paid .status span { background: #f1f3f5; color: #606b79 }
 .paid .names { color: #637083 }
 .paid strong { color: #7c8796; margin-top: 9px }
 .more { letter-spacing: 1px; margin-right: -9px }
@@ -225,5 +235,6 @@ small { display: block; color: #57677a; margin-top: 4px }
   .panel { padding-inline: 10px }
   .copy { font-size: 12px }
   .names { font-size: 14px }
+  .status span { padding-inline: 7px }
 }
 </style>
