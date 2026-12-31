@@ -31,8 +31,6 @@ let channel
 const expenses = ref([])
 const memo = ref(''); const amount = ref(null)
 const payerId = ref(null); const selected = ref([])
-const departed = computed(() => ledger.value?.departed ?? [])
-const absent = computed(() => members.value.filter(m => departed.value.includes(m.id)))
 const notice = ref('')
 const ready = computed(() => ledger.value && !ledgerError.value && !saving.value)
 let previous = null
@@ -214,7 +212,7 @@ onUnmounted(() => {
         <!-- 1行目：支払者 -->
         <select v-model.number="payerId" class="in-sent select">
           <option disabled :value="null">立て替えた人</option>
-          <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}{{ departed.includes(m.id) ? '（離脱中）' : '' }}</option>
+          <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
         </select>
         <span class="in-sent">が</span>
 
@@ -225,10 +223,9 @@ onUnmounted(() => {
         <div class="in-sent chip-list tight">
           <label v-for="m in members" :key="m.id" class="chip small">
             <input type="checkbox" :value="m.id" v-model="selected" />
-            <span>{{ m.name }}{{ departed.includes(m.id) ? '（離脱中）' : '' }}</span>
+            <span>{{ m.name }}</span>
           </label>
         </div>
-        <small v-if="absent.length" class="away-hint">離脱中の人も今回だけ選べます。</small>
 
         <!-- 改行（強制） -->
         <span class="br"></span>
@@ -313,6 +310,5 @@ onUnmounted(() => {
 
 <style scoped>
 .bill-input { margin: 0; min-width: 0; width: 100% }
-.away-hint { flex-basis: 100%; font-size: 13px; color: #67452d }
 .feedback { margin-top: -14px; text-align: center; font-size: 13px; color: #546478; overflow-wrap: anywhere }
 </style>
