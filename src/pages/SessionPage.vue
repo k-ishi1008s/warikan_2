@@ -32,7 +32,6 @@ const expenses = ref([])
 const memo = ref(''); const amount = ref(null)
 const payerId = ref(null); const selected = ref([])
 const departed = computed(() => ledger.value?.departed ?? [])
-const present = computed(() => members.value.filter(m => !departed.value.includes(m.id)))
 const absent = computed(() => members.value.filter(m => departed.value.includes(m.id)))
 const notice = ref('')
 const ready = computed(() => ledger.value && !ledgerError.value && !saving.value)
@@ -111,11 +110,6 @@ function savePayment({ payments, revision, undo }) {
   const senders = [...new Set(payments.map(p => p.from))]
   return saveChange({ p_batch: batch }, revision,
     senders.map(nameOf).join('・') + 'の精算が完了しました')
-}
-
-function rejoin(member) {
-  if (!ready.value || !confirm(member.name + 'を参加に戻しますか？次の立て替えから自動で選択されます。')) return
-  return saveChange({ p_rejoin: member.id }, ledger.value.revision, member.name + 'が再参加しました')
 }
 
 function addExpense() {
@@ -205,11 +199,7 @@ onUnmounted(() => {
             <!-- 編集ページへ遷移 -->
             <button class="icon-btn-quiet" @click="$router.push(`/s/${sessionId}/${token}/edit`)" title="編集">✏️</button>
           </h3>
-          <div class="small">{{ present.map(m => m.name).join('・') }}</div>
-          <div v-if="absent.length" class="absent">
-            <button v-for="m in absent" :key="m.id" :disabled="!ready" @click="rejoin(m)"
-              :aria-label="m.name + '（離脱中）を参加に戻す'">{{ m.name }}（離脱中）</button>
-          </div>
+          <div class="small">{{ members.map(m => m.name).join('・') }}</div>
         </div>
         <div class="row" style="gap:8px; flex-shrink:0;">
           <button class="ghost" @click="copyLink">共有</button>
@@ -323,11 +313,6 @@ onUnmounted(() => {
 
 <style scoped>
 .bill-input { margin: 0; min-width: 0; width: 100% }
-.absent { display: flex; flex-wrap: wrap; gap: 0 8px }
-.absent button {
-  padding: 0; min-height: 36px; background: transparent;
-  color: #155dc4; font-size: 13px; font-weight: 500; text-decoration: underline;
-}
 .away-hint { flex-basis: 100%; font-size: 13px; color: #67452d }
 .feedback { margin-top: -14px; text-align: center; font-size: 13px; color: #546478; overflow-wrap: anywhere }
 </style>
