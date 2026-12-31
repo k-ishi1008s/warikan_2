@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { WALIGA_URL } from '../settlement'
 
 const expanded = ref(false)
 const notes = ref(null)
@@ -73,7 +74,7 @@ function closeNotes() {
           </figure>
           <div class="message">
             <small>貼り付けるとこうなります</small>
-            【忘年会｜精算】<br>山田 → 鈴木　¥1,500<br>田中 → 鈴木　¥300
+            【忘年会｜精算】<br>山田 → 鈴木　¥1,500<br>田中 → 鈴木　¥300<br><br>{{ WALIGA_URL }}
           </div>
           <p class="aside">「急がんでええよ〜」の「〜」の数は口座残高とご相談ください。</p>
         </section>
