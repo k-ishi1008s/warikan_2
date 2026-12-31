@@ -266,5 +266,69 @@ function reuseMembers(ev) {
         該当イベントはありません
       </div>
     </div>
-   </div>
+  </div>
+
+  <footer class="container">
+    <details class="release">
+      <summary>waliga ver.2.0 <span>リリースノート</span></summary>
+      <article>
+        <h2>「あとで払う」の<br>「あと」を実装しました。</h2>
+        <p>これまでのwaligaは、誰が誰にいくら払うかを決めたあと、いちばん大事なところで帰っていました。今回から、もうちょい残ります。</p>
+
+        <h3>「未」を押して「完了」で「完」に</h3>
+        <p>これで支払いを記録できます。お金は動きません。そこだけはほんまに各自でお願いします。</p>
+
+        <h3>二次会は差額だけ</h3>
+        <p>払った分は精算済みのまま。二次会でポテトを頼んでも、一次会の唐揚げが請求に復活しません。</p>
+
+        <h3>未払いだけをコピー</h3>
+        <p>そのままグループに貼れます。「急がんでええよ〜」の「〜」の数は口座残高とご相談ください。</p>
+
+        <h3>「•••」から完了を取り消せます</h3>
+        <p>昨晩の発言は取り消せません。</p>
+
+        <div class="known-issue">
+          <h3>既知の不具合</h3>
+          <p>「今日は俺のおごりや！」と言った人が、翌朝いちばんにグループを作成することがあります。</p>
+        </div>
+      </article>
+    </details>
+  </footer>
 </template>
+
+<style scoped>
+.release { max-width: 26rem; margin: 0 auto 24px }
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #68717e;
+  font-size: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker { display: none }
+summary::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.release[open] summary::after { transform: translateY(2px) rotate(225deg) }
+article {
+  padding: 18px 14px;
+  border-block: 1px dashed #d6d3ce;
+  font-size: 14px;
+  line-height: 1.8;
+  line-break: strict;
+}
+h2 { font-size: 17px; line-height: 1.55; margin: 0 }
+h3 { font-size: 14px; margin: 18px 0 0 }
+p { color: #485261; margin: 4px 0 0 }
+.known-issue { margin-top: 20px; border-top: 1px dashed #d6d3ce }
+.known-issue h3 { color: #aa4b08 }
+</style>

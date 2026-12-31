@@ -146,11 +146,7 @@ onUnmounted(() => clearTimeout(timer))
   --blue: #155dc4;
   --soft: #edf4ff;
   min-width: 0;
-  background: linear-gradient(170deg, #f6faff, white 100px);
-  border: 1px solid #dce7f7;
-  border-radius: 18px;
-  padding: 10px 14px 16px;
-  box-shadow: 0 4px 14px #18395e09;
+  padding: 8px 12px 12px;
 }
 .toolbar, .switch, li, .who, .money, button, .actions {
   display: flex;
@@ -170,10 +166,23 @@ button {
 }
 button:disabled { cursor: default }
 button:active:not(:disabled) { opacity: .65 }
-.switch { background: #e6effc; border-radius: 13px; padding: 3px }
-.switch button { min-height: 38px; width: 59px; border-radius: 10px }
-.switch [aria-pressed=true] {
-  color: white; background: var(--blue); box-shadow: 0 2px 5px #1853a632;
+.switch { gap: 4px; margin-left: -8px }
+.switch button {
+  position: relative;
+  width: 48px;
+  color: #697383;
+  font-size: 13px;
+  font-weight: 500;
+}
+.switch [aria-pressed=true] { color: var(--fg); font-weight: 700 }
+.switch [aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
 }
 .copy { gap: 5px; font-size: 13px }
 h4, .notice { font-size: 13px; color: #546478; margin: 14px 0 4px; display: block }
@@ -185,13 +194,13 @@ li { min-height: 58px; border-bottom: 1px solid #e7edf6; padding: 4px 0 }
 .names { overflow-wrap: anywhere; font-size: 15px; font-weight: 650; min-width: 0 }
 .status, .more { width: 44px; flex: none }
 .status span {
-  border-radius: 50%; background: var(--soft); border: 1px solid #96bbf3;
-  width: 30px; line-height: 28px;
+  border-radius: 50%; background: var(--soft);
+  width: 30px; line-height: 30px;
 }
 .money { margin-left: auto; gap: 3px }
 strong { font-size: 18px; font-variant-numeric: tabular-nums; position: relative }
 .paid .status { opacity: 1 }
-.paid .status span { background: #edf0f4; border-color: transparent; color: #646e7d }
+.paid .status span { background: #edf0f4; color: #646e7d }
 .paid .names { color: #637083 }
 .paid strong { color: #7c8796; margin-top: 9px }
 .more { letter-spacing: 1px; margin-right: -9px }
@@ -214,7 +223,6 @@ small { display: block; color: #57677a; margin-top: 4px }
 .actions button:first-child { font-weight: 400 }
 @media (max-width: 360px) {
   .panel { padding-inline: 10px }
-  .switch button { width: 52px }
   .copy { font-size: 12px }
   .names { font-size: 14px }
 }
