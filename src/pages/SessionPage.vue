@@ -99,7 +99,7 @@ async function saveChange(change, revision, message = '') {
 }
 
 function savePayment({ payments, revision, undo }) {
-  if (undo) return saveChange({ p_undo: undo }, revision, '精算を取り消しました')
+  if (undo) return saveChange({ p_undo: undo }, revision)
   const batch = {
     payments,
     expenses: Object.fromEntries(expenses.value.map(e =>
