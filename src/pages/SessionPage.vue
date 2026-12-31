@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const route = useRoute(); const router = useRouter()
 const sessionId = route.params.id; const token = route.params.token
+const eventUrl = window.location.origin + route.path
 
 // token をヘッダに入れたクライアント（RLS用）
 const db = createClient(
@@ -160,7 +161,7 @@ const createdLabel = computed(() => {
 
 function copyLink(){ 
   const msg = `会計はここに全部つっこむように！！ 夜露死苦
-  ${location.href}`
+  ${eventUrl}`
   navigator.clipboard.writeText(msg).then(()=>alert('コピー完了！すぐにLINEで共有！！')) 
 }
 
@@ -256,7 +257,8 @@ onUnmounted(() => {
     </fieldset>
 
     <SettlementPanel
-      :title="session?.title" :expenses="expenses" :members="members" :name-of="nameOf"
+      :title="session?.title" :event-url="eventUrl"
+      :expenses="expenses" :members="members" :name-of="nameOf"
       :ledger="ledger" :failed="ledgerError" :busy="saving"
       @save="savePayment" @retry="loadAll"
     >

@@ -1,6 +1,5 @@
 <script setup>
 import { ref } from 'vue'
-import { WALIGA_URL } from '../settlement'
 
 const expanded = ref(false)
 const notes = ref(null)
@@ -68,13 +67,13 @@ function closeNotes() {
 
         <section>
           <h3>LINEには未払い分だけ</h3>
-          <p>「精算」の右上で<strong>「未払いをコピー」</strong>をタップ。「コピー済み」に変わったら、グループに貼り付けます。完了した分は入りません。</p>
+          <p>「精算」の右上で<strong>「未払いをコピー」</strong>をタップ。「コピー済み」に変わったら、グループに貼り付けます。完了した分は入りません。末尾のリンクから同じイベントを開けます。</p>
           <figure class="shot strip copy">
             <img src="/guide/copy.png" width="668" height="90" alt="精算タブの右上にある「未払いをコピー」ボタン">
           </figure>
           <div class="message">
             <small>貼り付けるとこうなります</small>
-            【忘年会｜精算】<br>山田 → 鈴木　¥1,500<br>田中 → 鈴木　¥300<br><br>{{ WALIGA_URL }}
+            【忘年会｜精算】<br>山田 → 鈴木　¥1,500<br>田中 → 鈴木　¥300<br><br>https://waliga.vercel.app/s/…
           </div>
           <p class="aside">「急がんでええよ〜」の「〜」の数は口座残高とご相談ください。</p>
         </section>
