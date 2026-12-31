@@ -1,6 +1,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
+import ReleaseNotes from '../components/ReleaseNotes.vue'
 import { supabase } from '../api/supabase'
 
 const router = useRouter()
@@ -268,83 +269,5 @@ function reuseMembers(ev) {
     </div>
   </div>
 
-  <footer class="container">
-    <details class="release">
-      <summary>waliga ver.2.0 <span>リリースノート</span></summary>
-      <article>
-        <h2>「あとで払う」の<br>「あと」を実装しました。</h2>
-        <p>これまでのwaligaは、誰が誰にいくら払うかを決めたあと、いちばん大事なところで帰っていました。今回から、もうちょい残ります。</p>
-
-        <h3>支払ったら「払った」をタップ</h3>
-        <p>たとえば、田中さんと鈴木さんで食べた唐揚げが2,400円。鈴木さんが立て替えて、2人で割り勘にしたとします。</p>
-        <ol>
-          <li>イベントの「精算」を開きます。<span class="route">「田中 → 鈴木　¥1,200」</span>なら、田中さんが鈴木さんに1,200円を渡す番です。</li>
-          <li>実際にお金を渡したら、名前の横の「払った」をタップ。相手と金額を確認して「完了」を押します。</li>
-          <li>ボタンが「支払い済み」に変わり、金額に「完了」の印が付きます。同じイベントを開いたみんなにも伝わります。</li>
-        </ol>
-        <p>ボタンを押してもお金は動きません。そこだけはほんまに各自でお願いします。</p>
-
-        <h3>二次会は差額だけ</h3>
-        <p>さっきの2人で、今度は鈴木さんが600円のポテトを立て替えたら、いつもどおり2人を選んで登録してください。</p>
-        <p>田中さんの1,200円は「支払い済み」のまま。新しく払うのはポテトの半分、300円だけです。一次会の唐揚げが請求に復活することはありません。</p>
-
-        <h3>未払いだけをコピー</h3>
-        <p>「精算」の右上にある「未払いをコピー」をタップして、LINEのグループに貼り付けます。さっきの例なら、載るのは<span class="route">「田中 → 鈴木　¥300」</span>の分だけです。</p>
-        <p>「急がんでええよ〜」の「〜」の数は口座残高とご相談ください。</p>
-
-        <h3>「•••」から完了を取り消せます</h3>
-        <p>間違えて「完了」を押したら、支払い済みの金額の右にある「•••」をタップ。金額と記録した日時を確認して「取り消す」を押すと、未払い額が計算し直されます。</p>
-        <p>昨晩の発言は取り消せません。</p>
-
-        <h3>自分はいくら使った？</h3>
-        <p>「精算」の隣の「個人」をタップすると、みんなの利用額が見られます。田中さんなら、一次会の1,200円とポテトの300円で合計1,500円。あといくら払うかは「精算」に戻って確認できます。</p>
-
-        <div class="known-issue">
-          <h3>既知の不具合</h3>
-          <p>「今日は俺のおごりや！」と言った人が、翌朝いちばんにグループを作成することがあります。</p>
-        </div>
-      </article>
-    </details>
-  </footer>
+  <ReleaseNotes />
 </template>
-
-<style scoped>
-.release { max-width: 26rem; margin: 0 auto 24px }
-summary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  color: #68717e;
-  font-size: 12px;
-  list-style: none;
-  cursor: pointer;
-}
-summary::-webkit-details-marker { display: none }
-summary::after {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border: solid currentColor;
-  border-width: 0 1px 1px 0;
-  transform: translateY(-1px) rotate(45deg);
-}
-.release[open] summary::after { transform: translateY(2px) rotate(225deg) }
-article {
-  padding: 18px 14px;
-  border-block: 1px dashed #d6d3ce;
-  font-size: 14px;
-  line-height: 1.8;
-  line-break: strict;
-}
-h2 { font-size: 17px; line-height: 1.55; margin: 0 }
-h3 { font-size: 14px; margin: 18px 0 0 }
-p, ol { color: #485261; margin: 4px 0 0 }
-ol { padding-inline-start: 1.6em; margin-top: 8px }
-.route { display: inline-block; font-weight: 600 }
-li + li, p + p { margin-top: 8px }
-li::marker { font-weight: 700; color: #aa4b08 }
-.known-issue { margin-top: 20px; border-top: 1px dashed #d6d3ce }
-.known-issue h3 { color: #aa4b08 }
-</style>
