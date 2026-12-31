@@ -19,7 +19,12 @@ test('完了後に本人の分だけが新たな未払いになり、個人利�
   assert.deepEqual(calculateSettlement(expenses, [paid, ...pending]).pending, [])
   const names = ['', '佐藤', '鈴木', '田中']
   assert.equal(paymentMessage('旅行', pending, id => names[id]),
-    '【旅行｜精算】\n鈴木 → 田中　¥3,000\n佐藤 → 田中　¥500')
+    '【旅行｜精算】\n鈴木 → 田中　¥3,000\n佐藤 → 田中　¥500\n\nhttps://waliga.vercel.app/')
+})
+
+test('全員精算済みのコピーでも空行の後にトップページのURLを付ける', () => {
+  assert.equal(paymentMessage('旅行', [], id => id),
+    '【旅行｜精算】\n全員の精算が完了しました！\n\nhttps://waliga.vercel.app/')
 })
 
 test('無関係の出費で完了した送金は復活しない', () => {

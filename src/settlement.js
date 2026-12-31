@@ -50,11 +50,13 @@ export function calculateSettlement(expenses, payments = []) {
   return { pending, spent }
 }
 
+export const WALIGA_URL = 'https://waliga.vercel.app/'
+
 export function paymentMessage(title, pending, nameOf) {
   const lines = pending.map(p =>
     `${nameOf(p.from)} → ${nameOf(p.to)}　¥${p.amount.toLocaleString('ja-JP')}`)
   if (!lines.length) lines.push('全員の精算が完了しました！')
-  return [`【${title}｜精算】`, ...lines].join('\n')
+  return [`【${title}｜精算】`, ...lines, '', WALIGA_URL].join('\n')
 }
 
 // 途中精算は支払人単位。相手が複数でも選択は一つにまとめる。
