@@ -154,7 +154,6 @@ onUnmounted(() => clearTimeout(timer))
               <input type="checkbox" v-model="checked" :value="sender.id" :disabled="busy">
               <span class="names">
                 {{ nameOf(sender.id) }}
-                <small v-if="ledger.departed.includes(sender.id)">離脱中</small>
                 <template v-if="sender.routes.length > 1">
                   <small v-for="part in sender.routes" :key="part.to">
                     {{ nameOf(part.to) }}へ {{ yen(part.amount) }}
