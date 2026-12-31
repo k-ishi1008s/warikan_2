@@ -1,5 +1,5 @@
 -- 2人の途中精算・差額・再参加・競合を検証し、作成した行をすべて巻き戻す。
--- 既存のSupabaseスキーマと2つのマイグレーションを適用したDBで実行する。
+-- 既存のSupabaseスキーマと全マイグレーションを適用したDBで実行する。
 do $$
 declare
   event_id uuid := gen_random_uuid();
@@ -45,7 +45,6 @@ begin
     ledger := public.midway_settlements(event_id::text, 0, batch);
     if ledger->'departed' is distinct from to_jsonb(array[a,b])
       or jsonb_array_length(ledger->'payments') <> 2 then raise exception 'Unexpected batch'; end if;
-    payment_id := (ledger#>>'{payments,0,id}')::bigint;
 
     begin
       perform public.midway_settlements(event_id::text, 0, batch);
@@ -55,6 +54,8 @@ begin
 
     ledger := public.midway_settlements(event_id::text, (ledger->>'revision')::bigint,
       p_expense => jsonb_build_object('payer_member_id', c, 'amount_jpy', 600, 'beneficiaries', array[a,c]));
+    if ledger->'departed' is distinct from to_jsonb(array[a,b])
+      then raise exception 'One-off expense restored a sender'; end if;
     batch := jsonb_build_object(
       'expenses', (select jsonb_object_agg(id, jsonb_build_array(payer_member_id,amount_jpy,beneficiaries))
         from public.expenses where session_id=event_id),
@@ -64,11 +65,21 @@ begin
     if jsonb_array_length(ledger->'payments') <> 3 or ledger->'departed' is distinct from to_jsonb(array[a,b])
       then raise exception 'Unexpected additional payment'; end if;
 
+    -- A の追加分だけを取り消す。A の前回の精算と B の離脱はそのまま。
+    select (p->>'id')::bigint into strict payment_id from jsonb_array_elements(ledger->'payments') p
+      where (p->>'from')::bigint = a and (p->>'amount')::bigint = 300;
     ledger := public.midway_settlements(event_id::text, (ledger->>'revision')::bigint, p_undo => payment_id);
-    if ledger->'departed' is distinct from to_jsonb(array[a,b]) or jsonb_array_length(ledger->'payments') <> 2
+    if ledger->'departed' is distinct from to_jsonb(array[b]) or jsonb_array_length(ledger->'payments') <> 2
+       or exists (select from jsonb_array_elements(ledger->'payments') p where (p->>'amount')::bigint <> 3000)
       then raise exception 'Unexpected undo'; end if;
-    ledger := public.midway_settlements(event_id::text, (ledger->>'revision')::bigint, p_rejoin => b);
-    if ledger->'departed' is distinct from to_jsonb(array[a]) then raise exception 'Rejoin failed'; end if;
+    if ledger is distinct from public.midway_settlements(event_id::text)
+      then raise exception 'Undo did not persist'; end if;
+
+    select (p->>'id')::bigint into strict payment_id from jsonb_array_elements(ledger->'payments') p
+      where (p->>'from')::bigint = b;
+    ledger := public.midway_settlements(event_id::text, (ledger->>'revision')::bigint, p_undo => payment_id);
+    if ledger->'departed' is distinct from '[]'::jsonb or jsonb_array_length(ledger->'payments') <> 1
+      then raise exception 'Second sender not restored'; end if;
 
     raise exception 'Rollback test rows' using errcode = 'Z1001';
   exception when sqlstate 'Z1001' then null;

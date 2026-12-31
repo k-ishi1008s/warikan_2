@@ -139,7 +139,7 @@ onUnmounted(() => clearTimeout(timer))
           <div id="settle-detail">
             {{ label(choice.row) }}　{{ yen(choice.row.amount) }}
             <small>{{ new Date(choice.row.created_at).toLocaleString('ja-JP') }} の記録</small>
-            <small v-if="ledger.departed.includes(choice.row.from)">離脱・再参加の設定は変わりません。</small>
+            <small v-if="ledger.departed.includes(choice.row.from)">次の立て替えから{{ nameOf(choice.row.from) }}も自動で選ばれます。</small>
           </div>
           <div class="actions">
             <button autofocus @click="dialog.close()">キャンセル</button>
